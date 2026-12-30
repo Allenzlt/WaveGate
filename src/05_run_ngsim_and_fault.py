@@ -240,24 +240,23 @@ def run_fault_stress_suite(device: torch.device) -> None:
             }
             print(f"  {tag:22s} | {key:3s} | FULL={res_wg[tag][key]['FULL_mean']:.3f} TRANS={res_wg[tag][key]['TRANS_mean']:.3f} SEV={res_wg[tag][key]['SEV_mean']:.3f}", flush=True)
 
-    # Strong baselines (TEg-STGNN, Graph WaveNet)
+    # Strong baselines (TEg-STGNN, Graph WaveNet) trained under identical 25-epoch Table 4 protocol
     for bname in ["TEgSTGNN", "GraphWaveNet"]:
         model = wg_models.build_model(bname, b, d_h=64)
-        _, _, model = train_and_eval_ngsim(model, b, device, seed=42, epochs=20, bs=128)
-        res_base[bname] = {}
+        _, _, model = train_and_eval_ngsim(model, b, device, seed=42, epochs=25, bs=128)
+        res_wg[bname] = {}
         for rate in [0.0, 0.1, 0.2, 0.3]:
             draws = [0] if rate == 0.0 else [101, 102, 103]
             ms = [evaluate_outage_rate(model, b, device, rate, ds_i) for ds_i in draws]
             key = f"p{int(round(rate * 100))}"
-            res_base[bname][key] = {
+            res_wg[bname][key] = {
                 "FULL_mean": float(np.mean([m["FULL"]["mae"] for m in ms])),
                 "TRANS_mean": float(np.mean([m["TRANS"]["mae"] for m in ms])),
                 "SEV_mean": float(np.mean([m["SEV"]["mae"] for m in ms])),
             }
-            print(f"  {bname:22s} | {key:3s} | FULL={res_base[bname][key]['FULL_mean']:.3f} TRANS={res_base[bname][key]['TRANS_mean']:.3f} SEV={res_base[bname][key]['SEV_mean']:.3f}", flush=True)
+            print(f"  {bname:22s} | {key:3s} | FULL={res_wg[bname][key]['FULL_mean']:.3f} TRANS={res_wg[bname][key]['TRANS_mean']:.3f} SEV={res_wg[bname][key]['SEV_mean']:.3f}", flush=True)
 
     (RESULTS_DIR / "fault_stress_metrla_v4.json").write_text(json.dumps(res_wg, indent=2), encoding="utf-8")
-    (RESULTS_DIR / "fault_stress_metrla_v3.json").write_text(json.dumps(res_base, indent=2), encoding="utf-8")
 
 
 def main() -> None:

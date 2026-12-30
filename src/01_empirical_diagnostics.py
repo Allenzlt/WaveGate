@@ -4,9 +4,10 @@
 Section 3 model-free empirical diagnostics across four public freeway networks
 (PEMS04, PEMS08, METR-LA, and PEMS-BAY):
   1. Directional cross-correlation lead-lag asymmetry reversal across free-flow vs. congested regimes
-  2. Out-of-sample single-edge incremental utility (Aligned vs. Ambiguous vs. Counter-Physical Echo)
-     with 95% 24-hour moving-block bootstrap confidence intervals
-  3. Distance-normalized arrival-lag stretching across speed-ratio quintiles Q1..Q5 (PEMS04, PEMS08)
+     with pair-level bootstrap 95% CIs and p-values (B = 2,000)
+  2. Fixed-baseline out-of-sample single-edge residual utility (Aligned vs. Ambiguous vs. Counter-Physical Echo;
+     plus pooled-regime sensitivity check) with 95% 24-hour moving-block bootstrap confidence intervals
+  3. Distance-normalized arrival-lag stretching across speed-ratio quintiles Q1..Q5 (all 4 networks)
 
 Outputs:
   - results/stage0_final_real.json (Table 2 & Fig. 2a-b)
@@ -101,6 +102,20 @@ def parabolic_peak(lags_min: np.ndarray, vals: np.ndarray):
             step = float(lags_min[1] - lags_min[0])
             return peak_grid, peak_val, peak_grid + delta * step
     return peak_grid, peak_val, peak_grid
+
+
+def pair_boot(vals: np.ndarray, n_boot: int = 2000, seed: int = 42) -> dict:
+    v = vals[np.isfinite(vals)]
+    n = len(v)
+    if n < 5:
+        return {"mean": float("nan"), "ci95": float("nan"), "p_val": 1.0, "n": int(n)}
+    obs = float(np.mean(v))
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, n, size=(n_boot, n))
+    bm = v[idx].mean(axis=1)
+    se = float(np.std(bm, ddof=1))
+    p = float(2.0 * np.mean(bm <= 0.0)) if obs >= 0 else float(2.0 * np.mean(bm >= 0.0))
+    return {"mean": obs, "ci95": 1.96 * se, "p_val": min(max(p, 1.0 / n_boot), 1.0), "n": int(n)}
 
 
 def block_boot(ts: np.ndarray, block: int = 288, n_boot: int = 1000, seed: int = 42) -> dict:
@@ -235,16 +250,28 @@ def run_all() -> None:
                             bkt.append(r)
             ff_m = np.mean(ff_rows, axis=0) if ff_rows else np.zeros(len(lags))
             cg_m = np.mean(cg_rows, axis=0) if cg_rows else np.zeros(len(lags))
+            ff_arr = np.array(ff_rows) if ff_rows else np.zeros((0, len(lags)))
+            cg_arr = np.array(cg_rows) if cg_rows else np.zeros((0, len(lags)))
+            ff_pair_a = (ff_arr[:, lags > 0].sum(axis=1) - ff_arr[:, lags < 0].sum(axis=1)) if len(ff_arr) else np.array([])
+            cg_pair_a = (cg_arr[:, lags > 0].sum(axis=1) - cg_arr[:, lags < 0].sum(axis=1)) if len(cg_arr) else np.array([])
+            bf = pair_boot(ff_pair_a)
+            bc = pair_boot(cg_pair_a)
             ccf_res[cname] = {
                 "n_ff": len(ff_rows),
                 "n_cg": len(cg_rows),
-                "ff_asym": float(ff_m[lags > 0].sum() - ff_m[lags < 0].sum()),
-                "cg_asym": float(cg_m[lags > 0].sum() - cg_m[lags < 0].sum()),
+                "ff_asym": float(bf["mean"]),
+                "ff_ci95": float(bf["ci95"]),
+                "ff_p": float(bf["p_val"]),
+                "cg_asym": float(bc["mean"]),
+                "cg_ci95": float(bc["ci95"]),
+                "cg_p": float(bc["p_val"]),
                 "ff": [round(float(x), 4) for x in ff_m],
                 "cg": [round(float(x), 4) for x in cg_m],
             }
 
-        # 2. Model-free OOS single-edge incremental utility (H = 15 min, 30 min)
+        # 2. Fixed-baseline OOS single-edge residual utility (H = 15 min, 30 min)
+        #    Target AR(6) + intercept w0 is fitted on ALL training steps and held strictly fixed;
+        #    only the 4 neighbor weights are fitted to baseline residuals r_tr (eliminating target-AR regime-shift confound).
         target_clean = pd.DataFrame(speed.copy()).replace(0.0, np.nan).ffill().bfill().values
         tod_idx = np.arange(T) % 288
         tr_mean = np.zeros((288, N))
@@ -253,6 +280,7 @@ def run_all() -> None:
         innov = target_clean - tr_mean[tod_idx]
 
         util_res = {}
+        util_pooled_res = {}
         for horizon in [3, 6]:
             ar_l = 6
             idx_tr = np.arange(ar_l, train_end - horizon)
@@ -261,6 +289,9 @@ def run_all() -> None:
             s_aln, c_aln = np.zeros(T_te), np.zeros(T_te)
             s_amb, c_amb = np.zeros(T_te), np.zeros(T_te)
             s_ech, c_ech = np.zeros(T_te), np.zeros(T_te)
+            sp_aln, cp_aln = np.zeros(T_te), np.zeros(T_te)
+            sp_amb, cp_amb = np.zeros(T_te), np.zeros(T_te)
+            sp_ech, cp_ech = np.zeros(T_te), np.zeros(T_te)
 
             step_p = max(1, len(pairs) // 400)
             for u, d, _ in pairs[::step_p]:
@@ -271,21 +302,27 @@ def run_all() -> None:
 
                     X0_tr = np.column_stack([np.ones(len(idx_tr))] + [innov[idx_tr - k, dst] for k in range(ar_l)])
                     X0_te = np.column_stack([np.ones(len(idx_te))] + [innov[idx_te - k, dst] for k in range(ar_l)])
-                    X1_tr = np.column_stack([X0_tr] + [innov[idx_tr - k, src] - innov[idx_tr - k - 1, src] for k in range(4)])
-                    X1_te = np.column_stack([X0_te] + [innov[idx_te - k, src] - innov[idx_te - k - 1, src] for k in range(4)])
+                    Z_tr = np.column_stack([innov[idx_tr - k, src] - innov[idx_tr - k - 1, src] for k in range(4)])
+                    Z_te = np.column_stack([innov[idx_te - k, src] - innov[idx_te - k - 1, src] for k in range(4)])
 
                     I0 = np.eye(X0_tr.shape[1]); I0[0, 0] = 0.0
-                    I1 = np.eye(X1_tr.shape[1]); I1[0, 0] = 0.0
+                    Iz = np.eye(Z_tr.shape[1])
                     w0 = np.linalg.solve(X0_tr.T @ X0_tr + 1.0 * I0, X0_tr.T @ y_tr)
+                    r_tr = y_tr - X0_tr @ w0
+                    r_te = y_te - X0_te @ w0
+                    e0 = r_te ** 2
+
                     r_dst_tr, r_src_tr = ratio[idx_tr, dst], ratio[idx_tr, src]
                     m_fit = ((r_dst_tr > 0.88) & (r_src_tr > 0.88)) if sign == +1 else ((r_dst_tr < 0.72) & (r_src_tr < 0.72))
                     if m_fit.sum() < 100:
                         m_fit = np.ones(len(idx_tr), dtype=bool)
-                    w1 = np.linalg.solve(X1_tr[m_fit].T @ X1_tr[m_fit] + 5.0 * I1, X1_tr[m_fit].T @ y_tr[m_fit])
-
-                    e0 = (y_te - X0_te @ w0) ** 2
-                    e1 = (y_te - X1_te @ w1) ** 2
+                    w_nb = np.linalg.solve(Z_tr[m_fit].T @ Z_tr[m_fit] + 5.0 * Iz, Z_tr[m_fit].T @ r_tr[m_fit])
+                    e1 = (r_te - Z_te @ w_nb) ** 2
                     u_val = np.clip((e0 - e1) / var_y, -2.0, 2.0)
+
+                    w_nb_pool = np.linalg.solve(Z_tr.T @ Z_tr + 5.0 * Iz, Z_tr.T @ r_tr)
+                    e1_p = (r_te - Z_te @ w_nb_pool) ** 2
+                    up_val = np.clip((e0 - e1_p) / var_y, -2.0, 2.0)
 
                     r_dst_te, r_src_te = ratio[idx_te, dst], ratio[idx_te, src]
                     v_ok = (speed[idx_te, dst] > 1.0) & (speed[idx_te, src] > 1.0)
@@ -300,6 +337,10 @@ def run_all() -> None:
                     s_amb[is_amb] += u_val[is_amb]; c_amb[is_amb] += 1.0
                     s_ech[m_ech] += u_val[m_ech]; c_ech[m_ech] += 1.0
 
+                    sp_aln[m_aln] += up_val[m_aln]; cp_aln[m_aln] += 1.0
+                    sp_amb[is_amb] += up_val[is_amb]; cp_amb[is_amb] += 1.0
+                    sp_ech[m_ech] += up_val[m_ech]; cp_ech[m_ech] += 1.0
+
             ts_a = np.where(c_aln > 0, s_aln / np.maximum(c_aln, 1.0), np.nan) * 100.0
             ts_m = np.where(c_amb > 0, s_amb / np.maximum(c_amb, 1.0), np.nan) * 100.0
             ts_e = np.where(c_ech > 0, s_ech / np.maximum(c_ech, 1.0), np.nan) * 100.0
@@ -308,10 +349,22 @@ def run_all() -> None:
                 "ambiguous": block_boot(ts_m),
                 "echo": block_boot(ts_e),
             }
+            tsp_a = np.where(cp_aln > 0, sp_aln / np.maximum(cp_aln, 1.0), np.nan) * 100.0
+            tsp_m = np.where(cp_amb > 0, sp_amb / np.maximum(cp_amb, 1.0), np.nan) * 100.0
+            tsp_e = np.where(cp_ech > 0, sp_ech / np.maximum(cp_ech, 1.0), np.nan) * 100.0
+            util_pooled_res[f"H{horizon * 5}m"] = {
+                "aligned": block_boot(tsp_a),
+                "ambiguous": block_boot(tsp_m),
+                "echo": block_boot(tsp_e),
+            }
 
-        out_final[name] = {"n_pairs": len(pairs), "ccf": ccf_res, "util_x1e2": util_res}
-        if name in ("PEMS04", "PEMS08"):
-            out_quint[name] = {"diag3_quintile_lags": compute_quintile_lag_stretching(speed, ratio, pairs)}
+        out_final[name] = {
+            "n_pairs": len(pairs),
+            "ccf": ccf_res,
+            "util_x1e2": util_res,
+            "util_pooled_x1e2": util_pooled_res,
+        }
+        out_quint[name] = {"diag3_quintile_lags": compute_quintile_lag_stretching(speed, ratio, pairs)}
 
         print(f"\n=== {name} (pairs={len(pairs)}) ===")
         for cn, cv in ccf_res.items():

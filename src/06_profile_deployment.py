@@ -4,8 +4,12 @@
 Modular parameter overhead (+38.0k wave layer), peak VRAM (B=64), GPU/CPU single-window (B=1)
 inference latency, and real-time deployment margin profiling across all 5 forecasting benchmarks:
   METR-LA, PEMS-BAY, PEMS08, NGSIM_US101 (L_max = 400 ft), and NGSIM_I80 (L_max = 400 ft).
+Optionally also profiles all 8 METR-LA peer models back-to-back (--peer) for Table B.10.
 
-Reproduces Table 8 -> results/deploy_all5_v4.json.
+Protocol: 40-iteration GPU warmup (bf16) followed by 3 interleaved 100-iteration median rounds;
+15-iteration CPU warmup (fp32) followed by 40 timed iterations.
+
+Reproduces Table 8 -> results/deploy_all5_v4.json (and Table B.10 -> results/peer_cost_warm_metrla.json).
 """
 from __future__ import annotations
 
@@ -58,6 +62,7 @@ def make_inputs(b: dict, bs: int, dev: torch.device):
 def main() -> None:
     parser = argparse.ArgumentParser(description="Profile WaveGate modular overhead and real-time deployment margins")
     parser.add_argument("--out", default=str(OUT_PATH), help="Output JSON path")
+    parser.add_argument("--peer", action="store_true", help="Also profile all 8 METR-LA peer models for Table B.10")
     args = parser.parse_args()
 
     has_cuda = torch.cuda.is_available()
@@ -88,16 +93,19 @@ def main() -> None:
 
             def bench_gpu(mod):
                 with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16):
-                    for _ in range(8):
+                    for _ in range(40):
                         mod(*inp1_g)
                     torch.cuda.synchronize()
-                    ts = []
-                    for _ in range(35):
-                        t0 = time.perf_counter()
-                        mod(*inp1_g)
-                        torch.cuda.synchronize()
-                        ts.append((time.perf_counter() - t0) * 1000.0)
-                return float(np.median(ts))
+                    rounds = []
+                    for _ in range(3):
+                        ts = []
+                        for _ in range(100):
+                            t0 = time.perf_counter()
+                            mod(*inp1_g)
+                            torch.cuda.synchronize()
+                            ts.append((time.perf_counter() - t0) * 1000.0)
+                        rounds.append(float(np.median(ts)))
+                return float(np.median(rounds))
 
             gpu_full = bench_gpu(m_full_g)
             gpu_base = bench_gpu(m_base.to(dev))
@@ -107,10 +115,10 @@ def main() -> None:
             m_full_c = m_full
 
         with torch.no_grad():
-            for _ in range(3):
+            for _ in range(15):
                 m_full_c(*inp1_c)
             ts_c = []
-            for _ in range(15):
+            for _ in range(40):
                 t0 = time.perf_counter()
                 m_full_c(*inp1_c)
                 ts_c.append((time.perf_counter() - t0) * 1000.0)
@@ -145,6 +153,61 @@ def main() -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(res, indent=2), encoding="utf-8")
     print(f"[SAVED] -> {out_path}", flush=True)
+
+    if args.peer:
+        b = wg_data.prepare_benchmark("METR-LA")
+        peer_names = ["DCRNN", "DPSTGC", "D2STGNN", "GraphWaveNet", "TEgSTGNN", "PDFormer", "STAEformer", "WaveGate"]
+        peer_out = {}
+        print("\n=== BACK-TO-BACK METR-LA 8-MODEL PEER BENCHMARK (TABLE B.10) ===", flush=True)
+        for mname in peer_names:
+            mod = (
+                wg_models.WaveGate(b["N"], b["C"], b["D"], b["H"], b["graph"], b["meta"], ablation_mode="full").eval()
+                if mname == "WaveGate"
+                else wg_models.build_model(mname, b).eval()
+            )
+            params = sum(p.numel() for p in mod.parameters())
+            inp1_c = make_inputs(b, 1, torch.device("cpu"))
+            if has_cuda:
+                inp1_g = make_inputs(b, 1, dev)
+                inp64_g = make_inputs(b, 64, dev)
+                mod_g = mod.to(dev)
+                torch.cuda.empty_cache()
+                torch.cuda.reset_peak_memory_stats(dev)
+                with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                    mod_g(*inp64_g)
+                    torch.cuda.synchronize()
+                p_mb = torch.cuda.max_memory_allocated(dev) / (1024 ** 2)
+                with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                    for _ in range(40):
+                        mod_g(*inp1_g)
+                    torch.cuda.synchronize()
+                    rounds = []
+                    for _ in range(3):
+                        ts = []
+                        for _ in range(100):
+                            t0 = time.perf_counter()
+                            mod_g(*inp1_g)
+                            torch.cuda.synchronize()
+                            ts.append((time.perf_counter() - t0) * 1000.0)
+                        rounds.append(float(np.median(ts)))
+                g_ms = float(np.median(rounds))
+                mod_c = mod_g.to("cpu")
+            else:
+                p_mb, g_ms, mod_c = 0.0, 0.0, mod
+            with torch.no_grad():
+                for _ in range(15):
+                    mod_c(*inp1_c)
+                ts_c = []
+                for _ in range(40):
+                    t0 = time.perf_counter()
+                    mod_c(*inp1_c)
+                    ts_c.append((time.perf_counter() - t0) * 1000.0)
+            c_ms = float(np.median(ts_c))
+            peer_out[mname] = {"params": int(params), "peak_mb_b64": round(p_mb, 1), "gpu_b1_ms": round(g_ms, 2), "cpu_b1_ms": round(c_ms, 1)}
+            print(f"  {mname:14s} | params={params:7d} | VRAM={p_mb:6.1f} MB | GPU={g_ms:5.2f} ms | CPU={c_ms:5.1f} ms", flush=True)
+        peer_path = RESULTS_DIR / "peer_cost_warm_metrla.json"
+        peer_path.write_text(json.dumps(peer_out, indent=2), encoding="utf-8")
+        print(f"[SAVED] -> {peer_path}", flush=True)
 
 
 if __name__ == "__main__":
