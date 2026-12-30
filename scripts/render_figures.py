@@ -91,7 +91,7 @@ def make_fig2(out_dir: Path) -> None:
     clean_ax(ax)
     ax.legend(ncol=2, fontsize=6.6, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.17))
 
-    # (b) OOS single-edge utility at H=30 min
+    # (b) Unconfounded fixed-baseline OOS single-edge residual utility at H=30 min
     ax = axes[1]
     groups = [("aligned", "Physically aligned", C_GREEN), ("ambiguous", "Ambiguous", C_ORANGE), ("echo", "Counter-physical", C_RED)]
     x = np.arange(len(dsets))
@@ -99,30 +99,31 @@ def make_fig2(out_dir: Path) -> None:
     for k, (key, lab, col) in enumerate(groups):
         m = [fin[ds]["util_x1e2"]["H30m"][key]["mean"] for ds in dsets]
         e = [fin[ds]["util_x1e2"]["H30m"][key]["ci95"] for ds in dsets]
-        ax.bar(x + (k - 1) * wdt, m, wdt, yerr=e, color=col, alpha=0.85, capsize=2.5, label=lab, error_kw=dict(lw=0.8))
-    ax.set_yscale("symlog", linthresh=1.0)
-    ax.axhline(0, color="#334155", lw=0.8)
+        ax.bar(x + (k - 1) * wdt, m, wdt, yerr=e, color=col, alpha=0.88, capsize=2.5, label=lab, error_kw=dict(lw=0.85))
+    ax.axhline(0, color="#334155", lw=0.85)
     ax.set_xticks(x)
     ax.set_xticklabels(dsets)
-    ax.set_ylabel("OOS incremental utility ($\\times 10^{-2}$, symlog)")
-    ax.set_title("(b) Single-edge utility at $H=30$ min")
+    ax.set_ylim(-4.85, 1.30)
+    ax.set_ylabel("OOS residual utility ($\\times 10^{-2}$)")
+    ax.set_title("(b) Fixed-baseline single-edge utility ($H=30$ min)")
     clean_ax(ax)
-    ax.legend(frameon=False, fontsize=7.2, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.10))
+    ax.legend(frameon=False, fontsize=7.2, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.17))
 
-    # (c) Lag stretching across speed-ratio quintiles
+    # (c) Lag stretching across speed-ratio quintiles (all 4 networks)
     ax = axes[2]
     qs = ["Q1", "Q2", "Q3", "Q4", "Q5"]
-    for ds in ["PEMS04", "PEMS08"]:
+    fmts = {"PEMS04": "-o", "PEMS08": "-s", "METR-LA": "--^", "PEMS-BAY": "--D"}
+    for ds in dsets:
         d = q[ds]["diag3_quintile_lags"]
         med = [d[k]["median_lag_per_3km_min"] for k in qs]
         ci = [d[k]["ci95_min"] for k in qs]
-        ax.errorbar(np.arange(5), med, yerr=ci, fmt="-o", color=DS_COL[ds], lw=1.7, ms=4, capsize=3, label=ds)
+        ax.errorbar(np.arange(5), med, yerr=ci, fmt=fmts[ds], color=DS_COL[ds], lw=1.6, ms=3.8, capsize=2.8, label=ds)
     ax.set_xticks(np.arange(5))
     ax.set_xticklabels(["Q1\n(deep cong.)", "Q2", "Q3", "Q4", "Q5\n(free flow)"])
     ax.set_ylabel("Median arrival lag per 3 km (min)")
     ax.set_title("(c) Arrival lag across speed-ratio quintiles")
     clean_ax(ax)
-    ax.legend(frameon=False)
+    ax.legend(frameon=False, ncol=2, fontsize=7.4, loc="upper right")
 
     out_path = out_dir / "fig2_empirical_motivation.png"
     fig.savefig(out_path)
@@ -207,15 +208,14 @@ def make_fig3(out_dir: Path) -> None:
 def make_fig5(out_dir: Path) -> None:
     _set_data_plot_rc()
     f_v4 = json.loads((RES_DIR / "fault_stress_metrla_v4.json").read_text(encoding="utf-8"))
-    f_v3 = json.loads((RES_DIR / "fault_stress_metrla_v3.json").read_text(encoding="utf-8"))
 
     rates = [0, 10, 20, 30]
     keys = ["p0", "p10", "p20", "p30"]
     series = [
         ("WaveGate (Full)", f_v4["WaveGateV4_full"], "#1B4F72", "o-", 2.4),
         ("WaveGate (w/o Wave Layer)", f_v4["WaveGateV4_no_wave"], "#1B9E77", "s--", 2.0),
-        ("TEg-STGNN", f_v3["TEgSTGNN"], "#D97706", "^-.", 2.0),
-        ("Graph WaveNet", f_v3["GraphWaveNet"], "#C0392B", "D:", 2.0),
+        ("TEg-STGNN", f_v4["TEgSTGNN"], "#D97706", "^-.", 2.0),
+        ("Graph WaveNet", f_v4["GraphWaveNet"], "#C0392B", "D:", 2.0),
     ]
 
     fig, axes = plt.subplots(1, 3, figsize=(13.5, 3.9), dpi=300)
@@ -265,11 +265,14 @@ def make_fig6(out_dir: Path) -> None:
 
     fig, axes = plt.subplots(2, 2, figsize=(11.2, 6.4), sharex=True, sharey=True)
     plt.subplots_adjust(wspace=0.08, hspace=0.18)
+    wg_30s = float(np.mean(np.abs(wg - gt)))
+    teg_30s = float(np.mean(np.abs(teg - gt)))
+    pidl_30s = float(np.mean(np.abs(pidl - gt)))
     panels = [
-        ("(a) Ground Truth (Edie 20 ft x 5 s)", gt.T),
-        (f"(b) WaveGate (12-h MAE = {wg_mae:.3f} ft/s)", wg.T),
-        ("(c) TEg-STGNN (12-h MAE = 5.267 ft/s)", teg.T),
-        ("(d) PIDL (12-h MAE = 7.197 ft/s)", pidl.T),
+        (r"(a) Ground Truth (Edie 20 ft $\times$ 5 s)", gt.T),
+        (f"(b) WaveGate (30-s MAE = {wg_30s:.2f} ft/s)", wg.T),
+        (f"(c) TEg-STGNN (30-s MAE = {teg_30s:.2f} ft/s)", teg.T),
+        (f"(d) PIDL (30-s MAE = {pidl_30s:.2f} ft/s)", pidl.T),
     ]
     for idx, (title, fld) in enumerate(panels):
         ax = axes[idx // 2, idx % 2]

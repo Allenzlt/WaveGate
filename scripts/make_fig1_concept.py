@@ -265,7 +265,7 @@ def draw_panel_c(ax):
     ax.set_xlim(0.0, 1.0)
     ax.set_ylim(-0.06, 1.16)
     ax.set_xticks([0.0, p_th, 0.5, 1.0])
-    ax.set_xticklabels(["0\n(Echo)", "$\\lambda/s$", "0.5", "1\n(Aligned)"])
+    ax.set_xticklabels(["0\n(Echo)", "$\\lambda/v_{\\mathrm{ov}}$", "0.5", "1\n(Aligned)"])
     ax.set_yticks([0.0, 0.5, 1.0])
     ax.set_xlabel("Alignment posterior $p_{\\mathrm{align}}$")
     ax.set_ylabel("Edge weight $w$")

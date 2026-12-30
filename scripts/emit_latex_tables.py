@@ -28,10 +28,10 @@ def main() -> None:
     ng4 = _load("ngsim_prop4_v4.json")
     ng3 = _load("ngsim_v3_results.json")
     dep = _load("deploy_all5_v4.json")
+    peer = _load("peer_cost_warm_metrla.json")
     f4 = _load("fault_stress_metrla_v4.json")
-    f3 = _load("fault_stress_metrla_v3.json")
 
-    print("=== TABLE 2: SECTION 3 EMPIRICAL DIAGNOSTICS (4 FREEWAY NETWORKS) ===")
+    print("=== TABLE 2: SECTION 3 EMPIRICAL DIAGNOSTICS (4 FREEWAY NETWORKS, FIXED-BASELINE RESIDUAL UTILITY) ===")
     for ds in ["PEMS04", "PEMS08", "METR-LA", "PEMS-BAY"]:
         c = s0_fin[ds]["ccf"]["speed_diff"]
         u = s0_fin[ds]["util_x1e2"]["H30m"]
@@ -41,8 +41,9 @@ def main() -> None:
             q1, q5 = ql["Q1"]["median_lag_per_3km_min"], ql["Q5"]["median_lag_per_3km_min"]
             q_str = f" | Q1={q1:.2f}m, Q5={q5:.2f}m ({q1 / q5:.1f}x)"
         print(
-            f"  {ds:8s} | pairs={s0_fin[ds]['n_pairs']:4d} | FF_asym={c['ff_asym']:+.3f} CG_asym={c['cg_asym']:+.3f} | "
-            f"U_aln={u['aligned']['mean']:+.2f} U_amb={u['ambiguous']['mean']:+.2f} U_echo={u['echo']['mean']:+.2f}{q_str}"
+            f"  {ds:8s} | pairs={s0_fin[ds]['n_pairs']:4d} | FF_A={c['ff_asym']:+.3f}+/-{c['ff_ci95']:.3f} CG_A={c['cg_asym']:+.3f}+/-{c['cg_ci95']:.3f} | "
+            f"U_aln={u['aligned']['mean']:+.2f}+/-{u['aligned']['ci95']:.2f} U_amb={u['ambiguous']['mean']:+.2f}+/-{u['ambiguous']['ci95']:.2f} "
+            f"U_echo={u['echo']['mean']:+.2f}+/-{u['echo']['ci95']:.2f}{q_str}"
         )
 
     print("\n=== TABLE 4: MAIN MACROSCOPIC 3-SEED RESULTS (FULL / TRANS / BK / RC / SEV / LAG) ===")
@@ -116,15 +117,16 @@ def main() -> None:
         w = ng4["datasets"][ds]["full"]
         print(f"    {'WaveGate (Ours)':16s} | MAE={w['MAE_mean']:.3f}+/-{w['MAE_std']:.3f} | RMSE={w['RMSE_mean']:.3f}+/-{w['RMSE_std']:.3f} | SEV={w['SEV_mean']:.3f}")
 
-    print("\n=== FIG. 5: METR-LA DETECTOR-OUTAGE STRESS TEST (0% -> 30% SEV MAE, mph) ===")
+    print("\n=== FIG. 5: METR-LA DETECTOR-OUTAGE STRESS TEST (MATCHED 25-EP, 0% -> 30% FULL / TRANS / SEV MAE, mph) ===")
     for label, d in [
         ("WaveGate (Full)", f4["WaveGateV4_full"]),
         ("WaveGate (w/o Wave)", f4["WaveGateV4_no_wave"]),
-        ("TEg-STGNN", f3["TEgSTGNN"]),
-        ("Graph WaveNet", f3["GraphWaveNet"]),
+        ("TEg-STGNN", f4["TEgSTGNN"]),
+        ("Graph WaveNet", f4["GraphWaveNet"]),
     ]:
-        vals = " -> ".join(f"{d[k]['SEV_mean']:.3f}" for k in ["p0", "p10", "p20", "p30"])
-        print(f"  {label:20s} | SEV MAE (0/10/20/30%): {vals}")
+        f_vals = " -> ".join(f"{d[k]['FULL_mean']:.3f}" for k in ["p0", "p10", "p20", "p30"])
+        s_vals = " -> ".join(f"{d[k]['SEV_mean']:.3f}" for k in ["p0", "p10", "p20", "p30"])
+        print(f"  {label:20s} | FULL: {f_vals} | SEV: {s_vals}")
 
     print("\n=== TABLE 8: MODULAR OVERHEAD & REAL-TIME DEPLOYMENT PROFILE (ALL 5 BENCHMARKS) ===")
     for ds, r in dep.items():
@@ -133,6 +135,10 @@ def main() -> None:
             f"  {ds:12s} | N={r['N']:3d} |E|={r['E_corr']:4d} | Base={r['base_params']:,} +Wave={r['wave_params']:,} ({r['wave_pct']:.1f}%) "
             f"| VRAM={r['peak_mb_b64']:6.1f} MB | GPU={r['gpu_b1_full_ms']:.2f} ms (+{d_ms:.2f}) | CPU={r['cpu_b1_full_ms']:.1f} ms | Margin={r['margin_gpu_x']:,}x"
         )
+
+    print("\n=== TABLE B.10: BACK-TO-BACK METR-LA 8-MODEL PEER EFFICIENCY (WARMED-UP) ===")
+    for mname, r in peer.items():
+        print(f"  {mname:14s} | Params={r['params']:7,d} | VRAM={r['peak_mb_b64']:6.1f} MB | GPU={r['gpu_b1_ms']:4.2f} ms | CPU={r['cpu_b1_ms']:4.1f} ms")
 
 
 if __name__ == "__main__":
