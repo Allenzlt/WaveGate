@@ -1,0 +1,50 @@
+{
+  "DCRNN": {
+    "params": 26412,
+    "peak_mb_b64": 65.5,
+    "gpu_b1_ms": 2.87,
+    "cpu_b1_ms": 8.4
+  },
+  "DPSTGC": {
+    "params": 34496,
+    "peak_mb_b64": 287.8,
+    "gpu_b1_ms": 1.0,
+    "cpu_b1_ms": 1.4
+  },
+  "D2STGNN": {
+    "params": 55048,
+    "peak_mb_b64": 540.0,
+    "gpu_b1_ms": 0.9,
+    "cpu_b1_ms": 3.1
+  },
+  "GraphWaveNet": {
+    "params": 84588,
+    "peak_mb_b64": 276.5,
+    "gpu_b1_ms": 3.55,
+    "cpu_b1_ms": 36.6
+  },
+  "TEgSTGNN": {
+    "params": 85596,
+    "peak_mb_b64": 349.4,
+    "gpu_b1_ms": 1.53,
+    "cpu_b1_ms": 3.4
+  },
+  "PDFormer": {
+    "params": 90828,
+    "peak_mb_b64": 1582.0,
+    "gpu_b1_ms": 1.64,
+    "cpu_b1_ms": 9.4
+  },
+  "STAEformer": {
+    "params": 222828,
+    "peak_mb_b64": 275.1,
+    "gpu_b1_ms": 0.91,
+    "cpu_b1_ms": 17.5
+  },
+  "WaveGate": {
+    "params": 205079,
+    "peak_mb_b64": 790.5,
+    "gpu_b1_ms": 2.47,
+    "cpu_b1_ms": 12.2
+  }
+}

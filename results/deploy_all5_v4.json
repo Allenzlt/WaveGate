@@ -6,13 +6,13 @@
     "base_params": 167041,
     "wave_params": 38038,
     "wave_pct": 18.5,
-    "peak_mb_b64": 790.8,
-    "gpu_b1_base_ms": 5.5,
-    "gpu_b1_full_ms": 6.23,
-    "cpu_b1_full_ms": 108.6,
+    "peak_mb_b64": 790.5,
+    "gpu_b1_base_ms": 1.84,
+    "gpu_b1_full_ms": 2.95,
+    "cpu_b1_full_ms": 11.7,
     "dt_sec": 300.0,
-    "margin_gpu_x": 48181,
-    "margin_cpu_x": 2762
+    "margin_gpu_x": 101578,
+    "margin_cpu_x": 25544
   },
   "PEMS-BAY": {
     "N": 325,
@@ -21,13 +21,13 @@
     "base_params": 192529,
     "wave_params": 38038,
     "wave_pct": 16.5,
-    "peak_mb_b64": 1233.0,
-    "gpu_b1_base_ms": 5.66,
-    "gpu_b1_full_ms": 6.54,
-    "cpu_b1_full_ms": 132.4,
+    "peak_mb_b64": 1233.5,
+    "gpu_b1_base_ms": 3.23,
+    "gpu_b1_full_ms": 4.4,
+    "cpu_b1_full_ms": 48.4,
     "dt_sec": 300.0,
-    "margin_gpu_x": 45900,
-    "margin_cpu_x": 2266
+    "margin_gpu_x": 68170,
+    "margin_cpu_x": 6200
   },
   "PEMS08": {
     "N": 170,
@@ -36,13 +36,13 @@
     "base_params": 160009,
     "wave_params": 38038,
     "wave_pct": 19.2,
-    "peak_mb_b64": 652.4,
-    "gpu_b1_base_ms": 5.38,
-    "gpu_b1_full_ms": 6.22,
-    "cpu_b1_full_ms": 95.6,
+    "peak_mb_b64": 652.2,
+    "gpu_b1_base_ms": 1.4,
+    "gpu_b1_full_ms": 2.86,
+    "cpu_b1_full_ms": 9.8,
     "dt_sec": 300.0,
-    "margin_gpu_x": 48228,
-    "margin_cpu_x": 3137
+    "margin_gpu_x": 104731,
+    "margin_cpu_x": 30557
   },
   "NGSIM_US101": {
     "N": 80,
@@ -51,13 +51,13 @@
     "base_params": 140569,
     "wave_params": 38038,
     "wave_pct": 21.3,
-    "peak_mb_b64": 322.8,
-    "gpu_b1_base_ms": 3.33,
-    "gpu_b1_full_ms": 4.32,
-    "cpu_b1_full_ms": 92.5,
+    "peak_mb_b64": 322.2,
+    "gpu_b1_base_ms": 1.51,
+    "gpu_b1_full_ms": 2.69,
+    "cpu_b1_full_ms": 6.2,
     "dt_sec": 5.0,
-    "margin_gpu_x": 1156,
-    "margin_cpu_x": 54
+    "margin_gpu_x": 1862,
+    "margin_cpu_x": 809
   },
   "NGSIM_I80": {
     "N": 80,
@@ -66,12 +66,12 @@
     "base_params": 140569,
     "wave_params": 38038,
     "wave_pct": 21.3,
-    "peak_mb_b64": 322.7,
-    "gpu_b1_base_ms": 5.17,
-    "gpu_b1_full_ms": 6.94,
-    "cpu_b1_full_ms": 95.0,
+    "peak_mb_b64": 322.2,
+    "gpu_b1_base_ms": 1.7,
+    "gpu_b1_full_ms": 2.89,
+    "cpu_b1_full_ms": 6.0,
     "dt_sec": 5.0,
-    "margin_gpu_x": 721,
-    "margin_cpu_x": 53
+    "margin_gpu_x": 1731,
+    "margin_cpu_x": 840
   }
 }

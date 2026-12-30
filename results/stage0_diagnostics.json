@@ -308,5 +308,63 @@
         "frac_backward": 0.489344262295082
       }
     }
+  },
+  "METR-LA": {
+    "diag3_quintile_lags": {
+      "Q1": {
+        "n_pairs": 355,
+        "median_lag_per_3km_min": 14.219150775103605,
+        "ci95_min": 0.5205064907824268
+      },
+      "Q2": {
+        "n_pairs": 417,
+        "median_lag_per_3km_min": 5.500361641251705,
+        "ci95_min": 0.4983954067879713
+      },
+      "Q3": {
+        "n_pairs": 487,
+        "median_lag_per_3km_min": 2.7000046846533867,
+        "ci95_min": 0.49106183105922047
+      },
+      "Q4": {
+        "n_pairs": 465,
+        "median_lag_per_3km_min": 1.4380319117273606,
+        "ci95_min": 0.25698246931548074
+      },
+      "Q5": {
+        "n_pairs": 354,
+        "median_lag_per_3km_min": 1.1134018452286094,
+        "ci95_min": 0.11619668815154756
+      }
+    }
+  },
+  "PEMS-BAY": {
+    "diag3_quintile_lags": {
+      "Q1": {
+        "n_pairs": 492,
+        "median_lag_per_3km_min": 12.017347123347207,
+        "ci95_min": 0.8209510146690089
+      },
+      "Q2": {
+        "n_pairs": 641,
+        "median_lag_per_3km_min": 3.113918440136947,
+        "ci95_min": 0.28953696667605183
+      },
+      "Q3": {
+        "n_pairs": 683,
+        "median_lag_per_3km_min": 2.485176075087308,
+        "ci95_min": 0.25390511070001354
+      },
+      "Q4": {
+        "n_pairs": 677,
+        "median_lag_per_3km_min": 2.4395967590451444,
+        "ci95_min": 0.33066982710106696
+      },
+      "Q5": {
+        "n_pairs": 659,
+        "median_lag_per_3km_min": 1.5639113473266937,
+        "ci95_min": 0.1367764248854105
+      }
+    }
   }
 }
